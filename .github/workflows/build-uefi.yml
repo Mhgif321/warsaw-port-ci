@@ -26,6 +26,12 @@ permissions:
   contents: read
   actions: read
 
+# 同一时间只跑一个镜像构建；新一轮触发取消还在跑的旧一轮（push 自动触发的
+# 菜单版构建会被随后带 kernel_run_id 的 dispatch 取代）
+concurrency:
+  group: build-uefi
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -130,6 +136,8 @@ jobs:
           ARGS=(loader.efi=loader-phone.efi)
           if [ -f ../../kernel/mach.development.bcm2837 ]; then
             ARGS+=("kernel=../../kernel/mach.development.bcm2837")
+            # 钉定内核哈希，防拿错 artifact（与 rdimage 同一机制）
+            ARGS+=("--require" "kernel=$(sha256sum ../../kernel/mach.development.bcm2837 | cut -d' ' -f1)")
             sha256sum ../../kernel/mach.development.bcm2837
           else
             echo "no kernel artifact: menu-only payload (M1 behaviour)"
