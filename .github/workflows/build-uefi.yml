@@ -134,20 +134,22 @@ jobs:
           # 内核（21.4MB）+ 启动卷（4MiB）都在 PAYLOAD_CAP 55MB 之内；
           # 没有内核产物就退回 M1 的只出菜单镜像。
           ARGS=(loader.efi=loader-phone.efi)
+          REQS=()
           if [ -f ../../kernel/mach.development.bcm2837 ]; then
             ARGS+=("kernel=../../kernel/mach.development.bcm2837")
             # 钉定内核哈希，防拿错 artifact（与 rdimage 同一机制）
-            ARGS+=("--require" "kernel=$(sha256sum ../../kernel/mach.development.bcm2837 | cut -d' ' -f1)")
+            REQS+=("--require" "kernel=$(sha256sum ../../kernel/mach.development.bcm2837 | cut -d' ' -f1)")
             sha256sum ../../kernel/mach.development.bcm2837
           else
             echo "no kernel artifact: menu-only payload (M1 behaviour)"
           fi
           if [ -f ../../flashboot.apfs ]; then
-            ARGS+=("rdimage=../../flashboot.apfs" \
-                   --require "rdimage=$(sha256sum ../../flashboot.apfs | cut -d' ' -f1)")
+            ARGS+=("rdimage=../../flashboot.apfs")
+            REQS+=("--require" "rdimage=$(sha256sum ../../flashboot.apfs | cut -d' ' -f1)")
             echo "boot volume: $(stat -c %s ../../flashboot.apfs) bytes as md0"
           fi
-          python3 mkpayload.py -o ../payload.bin "${ARGS[@]}" \
+          # 注意：条目（位置参数）必须连续，--require 只能跟在所有条目之后
+          python3 mkpayload.py -o ../payload.bin "${ARGS[@]}" "${REQS[@]}" \
             --identity v57 --memsize 340000000 --cmdline "$WARSAW_CMDLINE"
 
       # mkxnuimg rebuilds BootShim (REQUIRES_KERNEL_HEADER=1, -DPAYLOAD_BASE/-DPAYLOAD_CAP),
